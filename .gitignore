@@ -1,0 +1,15 @@
+# Données EEG : non redistribuées, à télécharger depuis la source officielle (voir README)
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Système
+.DS_Store
