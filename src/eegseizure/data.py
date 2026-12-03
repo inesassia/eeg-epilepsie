@@ -53,16 +53,28 @@ def telecharger(dossier: str | Path = "data/bonn") -> Path:
     dossier = Path(dossier)
     for ens, url in URLS.items():
         cible = dossier / ens
-        if cible.exists() and any(cible.glob("*.txt")):
+        if cible.exists() and _fichiers_txt(cible):
             continue
         cible.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(url, timeout=60) as rep:  # noqa: S310 (URL fixe et officielle)
             contenu = rep.read()
         with zipfile.ZipFile(io.BytesIO(contenu)) as z:
             for nom in z.namelist():
-                if nom.lower().endswith(".txt"):
+                if _est_signal(Path(nom)) and "__MACOSX" not in nom:
                     (cible / Path(nom).name).write_bytes(z.read(nom))
     return dossier
+
+
+def _est_signal(p: Path) -> bool:
+    """Fichier de signal : extension .txt quelle que soit la casse (l'ensemble C est en .TXT),
+    en ignorant les fichiers cachés de macOS (« ._Z001.txt ») présents dans les archives."""
+    return p.suffix.lower() == ".txt" and not p.name.startswith(".")
+
+
+def _fichiers_txt(dossier: Path) -> list[Path]:
+    if not dossier.is_dir():
+        return []
+    return sorted((p for p in dossier.iterdir() if _est_signal(p)), key=lambda p: p.name.lower())
 
 
 def charger_txt(dossier: str | Path = "data/bonn") -> dict[str, np.ndarray]:
@@ -70,7 +82,7 @@ def charger_txt(dossier: str | Path = "data/bonn") -> dict[str, np.ndarray]:
     dossier = Path(dossier)
     donnees = {}
     for ens in ENSEMBLES:
-        fichiers = sorted((dossier / ens).glob("*.txt"), key=lambda p: p.name.lower())
+        fichiers = _fichiers_txt(dossier / ens)
         if not fichiers:
             raise FileNotFoundError(f"Aucun fichier pour l'ensemble {ens} dans {dossier / ens}")
         signaux = [np.loadtxt(f) for f in fichiers]

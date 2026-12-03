@@ -87,3 +87,16 @@ def test_protocole_2026_sans_fuite_et_performant(jeu):
                          repetitions=1, plis=3)
     assert len(res) == 3
     assert res["exactitude_equilibree"].mean() > 0.9
+
+
+def test_charger_txt_ignore_fichiers_caches_et_casse(tmp_path):
+    rng = np.random.default_rng(4)
+    for ens in ENSEMBLES:
+        d = tmp_path / ens
+        d.mkdir()
+        ext = ".TXT" if ens == "C" else ".txt"
+        for i in range(2):
+            np.savetxt(d / f"{ens}{i:03d}{ext}", rng.integers(-100, 100, LONGUEUR), fmt="%d")
+        (d / f"._{ens}000.txt").write_bytes(b"\x00\xa2 metadonnees macOS")
+    donnees = charger(tmp_path)
+    assert all(donnees[e].shape == (2, LONGUEUR) for e in ENSEMBLES)
