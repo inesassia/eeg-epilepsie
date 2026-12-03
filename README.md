@@ -8,6 +8,8 @@
 > Le projet a été **repris, modernisé et publié en 2026** : nouvelle architecture, évaluation plus
 > rigoureuse, nouveaux attributs et nouveaux modèles.
 
+**Démo en ligne :** [huggingface.co/spaces/inesassia/eeg-epilepsie-demo](https://huggingface.co/spaces/inesassia/eeg-epilepsie-demo)
+
 *English summary below.*
 
 ## En bref
@@ -62,8 +64,27 @@ uv run pytest                 # tests
 uv run --extra demo python app.py  # interface web sur http://localhost:7860
 ```
 
-L'interface web remplace l'interface Tkinter de 2022 : on choisit un enregistrement que le modèle n'a
-jamais vu (ou on dépose son propre signal), et on voit l'analyse fenêtre par fenêtre.
+## Tester avec votre propre EEG
+
+Deux versions de l'interface existent :
+
+- **En ligne** ([démo Hugging Face](https://huggingface.co/spaces/inesassia/eeg-epilepsie-demo)) : on explore
+  l'analyse, calculée à l'avance, des 100 enregistrements que le modèle n'a jamais vus.
+- **En local, interactive** (`app.py`) : elle remplace l'interface Tkinter de 2022. En plus des
+  enregistrements de la base, elle permet de **déposer votre propre signal EEG** :
+  - fichier `.txt` ou `.csv`, une valeur par ligne (en µV), au moins 6 secondes de signal ;
+  - signal mono-canal ; si la fréquence d'échantillonnage n'est pas 173,61 Hz, indiquez-la et le signal
+    est rééchantillonné automatiquement ;
+  - deux fichiers d'exemple sont proposés pour voir le format attendu.
+
+```bash
+uv sync --extra demo
+uv run --extra demo python app.py   # puis ouvrir http://localhost:7860
+```
+
+Au premier lancement, la base de Bonn est téléchargée automatiquement depuis sa source officielle.
+
+Pour régénérer la démo en ligne : `uv run python space/statique/generer.py`.
 
 ## Ce qui a changé depuis 2022
 
@@ -102,6 +123,8 @@ src/eegseizure/
   report.py            tableaux et figure
 tests/                 tests sur signaux synthétiques
 results/               résultats de l'évaluation
+app.py                 interface web interactive (locale)
+space/statique/        démo statique publiée sur Hugging Face
 ```
 
 ---
@@ -115,7 +138,8 @@ package, replaced the leaky window-level split with record-level grouped cross-v
 time, frequency and wavelet features, fixed the K-NN and K-means baselines, and compared them with
 modern models. Seizure vs. all (ABCD-E): **98.1 % balanced accuracy, 97.1 % sensitivity, 99.2 %
 specificity, AUC 0.999** with gradient boosting. Data are not redistributed; please cite
-Andrzejak et al. (2001) when using them.
+Andrzejak et al. (2001) when using them. Online demo on Hugging Face; the interactive local app
+(`app.py`) also lets you upload your own single-channel EEG.
 
 ## Autrice
 

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Détection de crises épileptiques · EEG</title>
+<meta name="description" content="Démo : détection de crises épileptiques sur signaux EEG. Projet de fin d'études 2022, modernisé en 2026.">
+<style>
+  :root {
+    --bg: #f7f7f4; --surface: #ffffff; --ink: #16181d; --muted: #5b616e; --line: #e3e3dc;
+    --accent: #0f766e; --accent-soft: #e0f2ef; --crise: #c2410c; --crise-soft: #fdeee6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101214; --surface: #171a1d; --ink: #eceee9; --muted: #9aa1ab; --line: #2a2f34;
+      --accent: #2dd4bf; --accent-soft: #11302c; --crise: #fb923c; --crise-soft: #3a2116;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .intro { color: var(--muted); max-width: 720px; margin: 0; }
+  .intro strong { color: var(--ink); }
+  nav { display: flex; gap: 4px; margin: 28px 0 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+               padding: 10px 14px; font: inherit; cursor: pointer; white-space: nowrap; }
+  nav button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .panneau[hidden] { display: none; }
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .grille { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+  @media (max-width: 720px) { .grille { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--ink); font: inherit; margin-bottom: 14px; }
+  .boutons { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+         color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.principal { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .btn:hover { transform: translateY(-1px); }
+  .verdict { font-size: 1.5rem; font-weight: 700; margin: 0 0 4px; }
+  .verdict.crise { color: var(--crise); } .verdict.sain { color: var(--accent); }
+  .detail { color: var(--muted); margin: 0 0 14px; }
+  .jauge { height: 10px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; }
+  .jauge > div { height: 100%; background: var(--crise); transition: width .4s ease; }
+  .jauge-legende { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .realite { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+  .graph { margin-top: 16px; }
+  .graph h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  canvas { width: 100%; display: block; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  tr.meilleur td { font-weight: 700; color: var(--accent); }
+  .defile { overflow-x: auto; }
+  img { max-width: 100%; border-radius: 12px; background: #fff; }
+  h2 { font-size: 1.15rem; margin: 26px 0 10px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Détection de crises épileptiques sur EEG</h1>
+  <p class="intro">Projet de fin d'études <strong>soutenu le 4 juin 2022</strong> (Faculté des Sciences de Gabès),
+    <strong>modernisé en 2026</strong>. Le modèle (gradient boosting, 29 attributs) analyse le signal par fenêtres
+    de 5,9 s et indique s'il contient une crise. Les enregistrements proposés
+    <strong>n'ont jamais été vus pendant l'entraînement</strong>.</p>
+
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-cible="analyser">Analyser un signal</button>
+    <button role="tab" aria-selected="false" data-cible="resultats">Résultats 2022 → 2026</button>
+    <button role="tab" aria-selected="false" data-cible="apropos">À propos</button>
+  </nav>
+
+  <section id="analyser" class="panneau">
+    <div class="grille">
+      <div class="carte">
+        <label for="ensemble">Ensemble</label>
+        <select id="ensemble"></select>
+        <label for="enregistrement">Enregistrement (jamais vu par le modèle)</label>
+        <select id="enregistrement"></select>
+        <div class="boutons">
+          <button class="btn" id="hasard" type="button">Au hasard</button>
+        </div>
+      </div>
+      <div class="carte" aria-live="polite">
+        <p class="verdict" id="verdict">Chargement…</p>
+        <p class="detail" id="detail"></p>
+        <div class="jauge"><div id="jauge" style="width:0"></div></div>
+        <div class="jauge-legende"><span>Pas de crise</span><span id="proba"></span><span>Crise</span></div>
+        <div class="realite" id="realite"></div>
+      </div>
+    </div>
+    <div class="carte graph">
+      <h3>Signal EEG, découpé en fenêtres de 5,9 s (rouge : crise, vert : pas de crise)</h3>
+      <canvas id="signal" height="220"></canvas>
+      <h3 style="margin-top:14px">Probabilité de crise par fenêtre</h3>
+      <canvas id="barres" height="110"></canvas>
+    </div>
+    <p class="note">Le dépôt de votre propre fichier EEG est disponible dans la version locale
+      (<a href="https://github.com/inesassia/eeg-epilepsie">voir le README</a>).
+      Démonstration de recherche, ce n'est pas un dispositif médical.</p>
+  </section>
+
+  <section id="resultats" class="panneau" hidden>
+    <img src="comparatif.png" alt="Exactitude équilibrée par modèle, attributs 2022 contre 2026, tâche ABCD contre E">
+    <h2>Protocole 2026 : validation croisée par enregistrement</h2>
+    <p class="detail">Exactitude équilibrée moyenne (5 plis × 3 répétitions). Aucun enregistrement n'est à la fois
+      en apprentissage et en test.</p>
+    <div class="defile"><table id="t2026"></table></div>
+    <h2>Protocole 2022 : reproduction du rapport</h2>
+    <p class="detail">Même méthode qu'en 2022 (découpage aléatoire des fenêtres, 100 itérations).</p>
+    <div class="defile"><table id="t2022"></table></div>
+  </section>
+
+  <section id="apropos" class="panneau" hidden>
+    <div class="carte">
+      <h2 style="margin-top:0">Les données</h2>
+      <p>Base publique de l'Université de Bonn : 5 ensembles de 100 enregistrements EEG mono-canal de 23,6 s.
+        A et B : sujets sains (yeux ouverts, fermés). C et D : patients épileptiques hors crise. E : patients
+        pendant une crise. Source : Andrzejak RG et al. (2001), <em>Phys. Rev. E</em> 64, 061907
+        (<a href="https://www.ukbonn.de/epileptologie/arbeitsgruppen/ag-lehnertz-neurophysik/downloads/">page officielle</a>).</p>
+      <h2>Ce qui a changé depuis 2022</h2>
+      <p>Évaluation par enregistrement (aucune fuite entre apprentissage et test), 29 attributs au lieu de 5
+        (Hjorth, bandes de fréquence, ondelettes), modèles corrigés (K-NN, K-means) et modèles récents.</p>
+      <h2>Limites</h2>
+      <p>Segments courts, mono-canal et sans artefacts : les performances sur des EEG cliniques continus seraient
+        plus basses. Prochaine étape : la base CHB-MIT (EEG continus multi-canaux, patients jamais vus).</p>
+      <p>Code : <a href="https://github.com/inesassia/eeg-epilepsie">github.com/inesassia/eeg-epilepsie</a> ·
+        Autrice : Ines Assia HOUNKPONOU · <a href="https://ines-hounkponou.vercel.app">portfolio</a></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(async () => {
+  const D = await (await fetch("donnees.json")).json();
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const pct = (v) => (100 * v).toFixed(1).replace(".", ",") + " %";
+  const ens = $("ensemble"), enr = $("enregistrement");
+
+  // Onglets
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", x === b));
+    document.querySelectorAll(".panneau").forEach((p) => (p.hidden = p.id !== b.dataset.cible));
+    if (b.dataset.cible === "analyser") afficher();
+  }));
+
+  for (const [cle, v] of Object.entries(D.ensembles)) ens.add(new Option(`${cle} · ${v.description}`, cle));
+  function remplir() {
+    enr.innerHTML = "";
+    D.ensembles[ens.value].enregistrements.forEach((e, i) =>
+      enr.add(new Option(`Enregistrement ${String(e.numero).padStart(3, "0")}`, i)));
+  }
+  ens.addEventListener("change", () => { remplir(); afficher(); });
+  enr.addEventListener("change", afficher);
+  $("hasard").addEventListener("click", () => {
+    const cles = Object.keys(D.ensembles);
+    ens.value = cles[Math.floor(Math.random() * cles.length)];
+    remplir();
+    enr.value = Math.floor(Math.random() * enr.options.length);
+    afficher();
+  });
+
+  function preparer(canvas) {
+    const r = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.height / (canvas._r || 1);
+    canvas._r = r; canvas.width = w * r; canvas.height = h * r;
+    const c = canvas.getContext("2d"); c.scale(r, r); return [c, w, h];
+  }
+
+  function afficher() {
+    const e = D.ensembles[ens.value].enregistrements[+enr.value];
+    const n = e.probas.length, crises = e.probas.filter((p) => p >= D.seuil).length;
+    const crise = crises / n >= 0.5, moy = e.probas.reduce((a, b) => a + b, 0) / n;
+    const v = $("verdict");
+    v.textContent = crise ? "Crise détectée" : "Pas de crise détectée";
+    v.className = "verdict " + (crise ? "crise" : "sain");
+    $("detail").textContent = `${crises} fenêtre(s) sur ${n} classée(s) « crise » · confiance ${Math.round(100 * (crise ? moy : 1 - moy))} %`;
+    $("jauge").style.width = (100 * moy).toFixed(1) + "%";
+    $("proba").textContent = "probabilité moyenne de crise : " + pct(moy);
+    const juste = (ens.value === "E") === crise;
+    $("realite").innerHTML = `<strong>Réalité :</strong> ensemble ${ens.value} (${D.ensembles[ens.value].description.toLowerCase()}) · `
+      + (juste ? "prédiction correcte ✓" : "prédiction erronée ✗");
+
+    // Signal
+    const [c, w, h] = preparer($("signal"));
+    const s = e.signal, fs = D.fs, duree = s.length / fs, fen = D.taille_fenetre_s;
+    const min = Math.min(...s), max = Math.max(...s), x = (t) => (t / duree) * w, y = (a) => h - 8 - ((a - min) / (max - min || 1)) * (h - 16);
+    e.probas.forEach((p, i) => {
+      c.fillStyle = p >= D.seuil ? css("--crise-soft") : css("--accent-soft");
+      c.fillRect(x(i * fen), 0, x(fen) - 2, h);
+    });
+    c.strokeStyle = css("--ink"); c.lineWidth = 0.7; c.beginPath();
+    s.forEach((a, i) => (i ? c.lineTo(x(i / fs), y(a)) : c.moveTo(0, y(a)))); c.stroke();
+
+    // Barres
+    const [b, wb, hb] = preparer($("barres"));
+    e.probas.forEach((p, i) => {
+      b.fillStyle = p >= D.seuil ? css("--crise") : css("--accent");
+      const larg = x(fen) * 0.8, x0 = x(i * fen) + x(fen) * 0.1, haut = p * (hb - 20);
+      b.fillRect(x0, hb - 16 - haut, larg, haut);
+      b.fillStyle = css("--muted"); b.font = "12px system-ui"; b.textAlign = "center";
+      b.fillText(pct(p), x0 + larg / 2, hb - 2);
+    });
+    b.strokeStyle = css("--muted"); b.setLineDash([4, 4]); b.beginPath();
+    const ys = hb - 16 - D.seuil * (hb - 20); b.moveTo(0, ys); b.lineTo(wb, ys); b.stroke(); b.setLineDash([]);
+  }
+
+  // Tableaux de résultats
+  const taches = ["A-E", "B-E", "C-E", "D-E", "ABCD-E"];
+  const max = Object.fromEntries(taches.map((t) => [t, Math.max(...D.resultats_2026.map((r) => r[t]))]));
+  $("t2026").innerHTML = `<tr><th>Attributs</th><th>Modèle</th>${taches.map((t) => `<th>${t}</th>`).join("")}</tr>`
+    + D.resultats_2026.map((r) => `<tr class="${r.attributs === "2026" && r["ABCD-E"] === max["ABCD-E"] ? "meilleur" : ""}">`
+      + `<td>${r.attributs}</td><td>${r.modele}</td>${taches.map((t) => `<td>${pct(r[t])}</td>`).join("")}</tr>`).join("");
+  $("t2022").innerHTML = "<tr><th>Tâche</th><th>Modèle</th><th>Rapport 2022</th><th>Reproduit</th></tr>"
+    + D.resultats_2022.map((r) => `<tr><td>${r.tache}</td><td>${r.modele}</td><td>${pct(r.rapport)}</td><td>${pct(r.reproduit)}</td></tr>`).join("");
+
+  ens.value = "E"; remplir(); afficher();
+  window.addEventListener("resize", afficher);
+})();
+</script>
+</body>
+</html>
