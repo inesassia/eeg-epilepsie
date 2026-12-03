@@ -18,3 +18,6 @@ build/
 results_*/
 space/build/
 space/statique/build/
+
+# Notes personnelles
+BRIEF_V3.md
