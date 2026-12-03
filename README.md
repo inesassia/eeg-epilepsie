@@ -143,4 +143,5 @@ Andrzejak et al. (2001) when using them. Online demo on Hugging Face; the intera
 
 ## Autrice
 
-Ines Assia HOUNKPONOU · [Portfolio](https://ines-hounkponou.vercel.app) · Code sous licence MIT.
+Ines Assia HOUNKPONOU · [Portfolio](https://ines-hounkponou.vercel.app) · Code sous licence MIT. La licence
+couvre le code uniquement : les données EEG de l'Université de Bonn ne sont pas incluses dans ce dépôt.
