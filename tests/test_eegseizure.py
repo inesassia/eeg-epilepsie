@@ -100,3 +100,18 @@ def test_charger_txt_ignore_fichiers_caches_et_casse(tmp_path):
         (d / f"._{ens}000.txt").write_bytes(b"\x00\xa2 metadonnees macOS")
     donnees = charger(tmp_path)
     assert all(donnees[e].shape == (2, LONGUEUR) for e in ENSEMBLES)
+
+
+def test_demo_ne_montre_que_des_enregistrements_jamais_vus():
+    from eegseizure.demo import construire, predire
+
+    donnees = faux_jeu(10)
+    demo = construire(donnees, part_test=0.2)
+    for ens in ENSEMBLES:
+        assert len(demo.test[ens]) == 2
+        for sig, idx in zip(demo.test[ens], demo.indices_test[ens], strict=True):
+            np.testing.assert_array_equal(sig, donnees[ens][idx])
+    pred = predire(demo.modele, demo.test["E"][0])
+    assert pred.probabilites.shape == (4,) and pred.crise
+    with pytest.raises(ValueError):
+        predire(demo.modele, np.zeros(100))

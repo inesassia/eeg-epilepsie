@@ -13,3 +13,6 @@ build/
 
 # Système
 .DS_Store
+
+# Sorties de tests locaux
+results_*/

@@ -59,7 +59,11 @@ uv sync                       # installe l'environnement (Python 3.10+)
 uv run eegseizure telecharger # télécharge la base dans data/bonn
 uv run eegseizure evaluer     # protocoles 2022 et 2026, résultats dans results/
 uv run pytest                 # tests
+uv run --extra demo python app.py  # interface web sur http://localhost:7860
 ```
+
+L'interface web remplace l'interface Tkinter de 2022 : on choisit un enregistrement que le modèle n'a
+jamais vu (ou on dépose son propre signal), et on voit l'analyse fenêtre par fenêtre.
 
 ## Ce qui a changé depuis 2022
 
