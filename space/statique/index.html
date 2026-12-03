@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- La page est affichée dans un cadre sur Hugging Face : les liens s'ouvrent dans un nouvel onglet -->
+<base target="_blank">
 <title>Détection de crises épileptiques · EEG</title>
 <meta name="description" content="Démo : détection de crises épileptiques sur signaux EEG. Projet de fin d'études 2022, modernisé en 2026.">
 <style>
@@ -101,7 +103,7 @@
       <canvas id="barres" height="110"></canvas>
     </div>
     <p class="note">Le dépôt de votre propre fichier EEG est disponible dans la version locale
-      (<a href="https://github.com/inesassia/eeg-epilepsie">voir le README</a>).
+      (<a rel="noopener" href="https://github.com/inesassia/eeg-epilepsie#tester-avec-votre-propre-eeg">voir le mode d'emploi</a>).
       Démonstration de recherche, ce n'est pas un dispositif médical.</p>
   </section>
 
@@ -122,15 +124,15 @@
       <p>Base publique de l'Université de Bonn : 5 ensembles de 100 enregistrements EEG mono-canal de 23,6 s.
         A et B : sujets sains (yeux ouverts, fermés). C et D : patients épileptiques hors crise. E : patients
         pendant une crise. Source : Andrzejak RG et al. (2001), <em>Phys. Rev. E</em> 64, 061907
-        (<a href="https://www.ukbonn.de/epileptologie/arbeitsgruppen/ag-lehnertz-neurophysik/downloads/">page officielle</a>).</p>
+        (<a rel="noopener" href="https://www.ukbonn.de/epileptologie/arbeitsgruppen/ag-lehnertz-neurophysik/downloads/">page officielle</a>).</p>
       <h2>Ce qui a changé depuis 2022</h2>
       <p>Évaluation par enregistrement (aucune fuite entre apprentissage et test), 29 attributs au lieu de 5
         (Hjorth, bandes de fréquence, ondelettes), modèles corrigés (K-NN, K-means) et modèles récents.</p>
       <h2>Limites</h2>
       <p>Segments courts, mono-canal et sans artefacts : les performances sur des EEG cliniques continus seraient
         plus basses. Prochaine étape : la base CHB-MIT (EEG continus multi-canaux, patients jamais vus).</p>
-      <p>Code : <a href="https://github.com/inesassia/eeg-epilepsie">github.com/inesassia/eeg-epilepsie</a> ·
-        Autrice : Ines Assia HOUNKPONOU · <a href="https://ines-hounkponou.vercel.app">portfolio</a></p>
+      <p>Code : <a rel="noopener" href="https://github.com/inesassia/eeg-epilepsie">github.com/inesassia/eeg-epilepsie</a> ·
+        Autrice : Ines Assia HOUNKPONOU · <a rel="noopener" href="https://ines-hounkponou.vercel.app">portfolio</a></p>
     </div>
   </section>
 </main>
