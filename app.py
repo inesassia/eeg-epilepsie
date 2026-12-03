@@ -5,11 +5,14 @@ Lancer en local :  uv run --extra demo python app.py
 
 from __future__ import annotations
 
+import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import gradio as gr
 import matplotlib
 import numpy as np
+from scipy.signal import resample_poly
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -90,17 +93,48 @@ def changer_ensemble(ens: str):
     return gr.update(choices=choix_enregistrements(ens), value=0)
 
 
-def analyser_fichier(chemin: str | None):
+def lire_signal(chemin: str) -> np.ndarray:
+    """Fichier texte ou CSV : une valeur par ligne (si plusieurs colonnes, la première est utilisée)."""
+    for sep in (None, ",", ";"):
+        try:
+            valeurs = np.loadtxt(chemin, dtype=float, delimiter=sep, ndmin=2)
+            return valeurs[:, 0]
+        except ValueError:
+            continue
+    raise gr.Error("Fichier illisible : il doit contenir uniquement des nombres, une valeur par ligne.")
+
+
+def reechantillonner(signal: np.ndarray, fs: float) -> np.ndarray:
+    if abs(fs - data.FS) < 0.01:
+        return signal
+    ratio = Fraction(data.FS / fs).limit_denominator(1000)
+    return resample_poly(signal, ratio.numerator, ratio.denominator)
+
+
+def analyser_fichier(chemin: str | None, fs: float):
     if not chemin:
-        raise gr.Error("Ajoutez d'abord un fichier texte : une valeur par ligne, échantillonnée à 173,61 Hz.")
-    try:
-        signal = np.loadtxt(chemin, dtype=float).reshape(-1)
-    except ValueError as e:
-        raise gr.Error("Fichier illisible : il doit contenir uniquement des nombres, un par ligne.") from e
+        raise gr.Error("Ajoutez d'abord un fichier, ou cliquez sur un exemple.")
+    if not fs or fs <= 0:
+        raise gr.Error("Indiquez la fréquence d'échantillonnage de votre signal (en Hz).")
+    signal = reechantillonner(lire_signal(chemin), float(fs))
     try:
         return resultat(signal)
     except ValueError as e:
         raise gr.Error(str(e)) from e
+
+
+def creer_exemples() -> list[str]:
+    """Deux enregistrements jamais vus à l'entraînement, à télécharger ou à tester d'un clic."""
+    dossier = Path(tempfile.mkdtemp(prefix="eeg-exemples-"))
+    chemins = []
+    for ens, nom in (("E", "exemple_avec_crise.txt"), ("A", "exemple_sans_crise.txt")):
+        chemin = dossier / nom
+        np.savetxt(chemin, DEMO.test[ens][0], fmt="%g")
+        chemins.append(str(chemin))
+    return chemins
+
+
+EXEMPLES = creer_exemples()
 
 
 def lire_resultats() -> str:
@@ -132,14 +166,33 @@ with gr.Blocks(title="Détection de crises épileptiques · EEG") as app:
                 with gr.Row():
                     bouton = gr.Button("Analyser", variant="primary")
                     hasard = gr.Button("Au hasard")
-                with gr.Accordion("Ou analyser votre propre signal", open=False):
-                    fichier = gr.File(label="Fichier texte, une valeur par ligne (173,61 Hz)",
-                                      file_types=[".txt"], type="filepath")
-                    bouton_fichier = gr.Button("Analyser ce fichier")
             with gr.Column(scale=2):
                 verdict = gr.Markdown()
                 confiance = gr.Label(label="Probabilité moyenne", num_top_classes=2)
         graphique = gr.Plot(label="Analyse fenêtre par fenêtre")
+        gr.Markdown(AVERTISSEMENT)
+
+    with gr.Tab("Tester mon propre EEG"):
+        gr.Markdown(
+            "Déposez un signal EEG **mono-canal** au format texte ou CSV : une valeur par ligne "
+            "(en µV). Il faut au moins 6 secondes de signal. S'il n'est pas échantillonné à 173,61 Hz, "
+            "indiquez sa fréquence : il sera rééchantillonné automatiquement.\n\n"
+            "Pas de fichier sous la main ? Cliquez sur un des deux exemples ci-dessous, ou téléchargez-le "
+            "pour voir le format attendu."
+        )
+        with gr.Row():
+            with gr.Column(scale=1):
+                fichier = gr.File(label="Votre fichier EEG (.txt ou .csv)", file_types=[".txt", ".csv"],
+                                  type="filepath")
+                frequence = gr.Number(value=data.FS, label="Fréquence d'échantillonnage (Hz)", minimum=1)
+                bouton_fichier = gr.Button("Analyser mon fichier", variant="primary")
+                gr.Examples([[c] for c in EXEMPLES], inputs=fichier,
+                            label="Exemples (cliquez pour les charger)")
+                gr.File(EXEMPLES, label="Télécharger les exemples", interactive=False)
+            with gr.Column(scale=2):
+                verdict_f = gr.Markdown()
+                confiance_f = gr.Label(label="Probabilité moyenne", num_top_classes=2)
+        graphique_f = gr.Plot(label="Analyse fenêtre par fenêtre")
         gr.Markdown(AVERTISSEMENT)
 
     with gr.Tab("Résultats 2022 → 2026"):
@@ -169,7 +222,9 @@ Autrice : Ines Assia HOUNKPONOU
     ensemble.change(changer_ensemble, ensemble, enregistrement)
     bouton.click(analyser, [ensemble, enregistrement], sorties)
     hasard.click(au_hasard, None, [ensemble, enregistrement, *sorties])
-    bouton_fichier.click(analyser_fichier, fichier, sorties)
+    sorties_f = [verdict_f, confiance_f, graphique_f]
+    bouton_fichier.click(analyser_fichier, [fichier, frequence], sorties_f)
+    fichier.upload(analyser_fichier, [fichier, frequence], sorties_f)
     app.load(analyser, [ensemble, enregistrement], sorties)
 
 if __name__ == "__main__":
