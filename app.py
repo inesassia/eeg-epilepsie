@@ -5,9 +5,13 @@ Lancer en local :  uv run --extra demo python app.py
 
 from __future__ import annotations
 
+import sys
 import tempfile
 from fractions import Fraction
 from pathlib import Path
+
+# Sur Hugging Face Spaces, le paquet n'est pas installé : on l'importe depuis src/.
+sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 import gradio as gr
 import matplotlib

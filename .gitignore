@@ -16,3 +16,4 @@ build/
 
 # Sorties de tests locaux
 results_*/
+space/build/
