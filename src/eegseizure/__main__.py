@@ -2,6 +2,9 @@
 
     eegseizure telecharger                 # récupère la base officielle dans data/bonn
     eegseizure evaluer --donnees data/bonn # lance les deux protocoles et écrit results/
+
+    eegseizure chbmit-telecharger --patients chb01 chb02   # CHB-MIT, patient par patient (ou --tous)
+    eegseizure chbmit-evaluer --patients chb01 chb02 chb03 # leave-one-patient-out, écrit results/v3/
 """
 
 from __future__ import annotations
@@ -27,7 +30,32 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--sortie", default="results")
     e.add_argument("--rapide", action="store_true", help="Moins d'itérations (vérification)")
 
+    ct = sous.add_parser("chbmit-telecharger", help="Télécharge CHB-MIT depuis PhysioNet")
+    ct.add_argument("--patients", nargs="*", default=[])
+    ct.add_argument("--tous", action="store_true", help="Les 24 cas (45,7 Go)")
+    ct.add_argument("--dossier", default="data/chbmit")
+
+    ce = sous.add_parser("chbmit-evaluer", help="Référence CHB-MIT (leave-one-patient-out)")
+    ce.add_argument("--patients", nargs="*", default=[], help="Par défaut : tous les patients téléchargés")
+    ce.add_argument("--dossier", default="data/chbmit")
+    ce.add_argument("--cache", default="data/cache_chbmit")
+    ce.add_argument("--sortie", default="results/v3")
+    ce.add_argument("--processus", type=int, default=4, help="Patients préparés en parallèle")
+
     args = p.parse_args(argv)
+    if args.commande == "chbmit-telecharger":
+        from . import chbmit
+
+        patients = list(chbmit.PATIENTS) if args.tous else args.patients
+        if not patients:
+            p.error("indiquer --patients ou --tous")
+        print(f"Données disponibles dans {chbmit.telecharger(patients, args.dossier)}")
+        return
+    if args.commande == "chbmit-evaluer":
+        from .report_chbmit import evaluer_chbmit
+
+        evaluer_chbmit(args.patients, args.dossier, args.cache, Path(args.sortie), args.processus)
+        return
     if args.commande == "telecharger":
         print(f"Données disponibles dans {data.telecharger(args.dossier)}")
         return

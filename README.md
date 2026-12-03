@@ -105,6 +105,47 @@ En relisant le code de 2022, plusieurs points méritaient d'être corrigés. Le 
 Le protocole de 2022 est aussi reproduit à l'identique : on retrouve les résultats du rapport
 (SVM linéaire : 99,9 / 97,9 / 98,3 / 95,2 % contre 99,9 / 97,8 / 98,3 / 95,2 % publiés).
 
+## V3 (en cours) : EEG cliniques continus (CHB-MIT)
+
+La base de Bonn est propre, mono-canal et découpée en segments courts. La V3 passe à des EEG d'hôpital
+**continus et multicanaux**, évalués sur des **patients jamais vus**, avec les mesures qu'utiliserait un
+neurologue : crises détectées, fausses alarmes par heure et latence de détection.
+
+**Données.** [CHB-MIT Scalp EEG Database](https://physionet.org/content/chbmit/1.0.0/) (PhysioNet) :
+EEG de surface d'enfants suivis au Children's Hospital Boston, 24 cas, 686 fichiers EDF à 256 Hz,
+198 crises annotées, 45,7 Go. Licence Open Data Commons Attribution v1.0. Les données ne sont pas
+incluses dans ce dépôt. Toute utilisation doit citer :
+
+> Guttag J. (2010). CHB-MIT Scalp EEG Database (version 1.0.0). PhysioNet.
+> https://doi.org/10.13026/C2K01R
+>
+> Shoeb A. (2009). *Application of Machine Learning to Epileptic Seizure Onset Detection and
+> Treatment*. Thèse de doctorat, Massachusetts Institute of Technology. http://hdl.handle.net/1721.1/54669
+
+ainsi que la citation standard de PhysioNet indiquée sur la page de la base.
+
+**Chaîne.** Les 18 voies bipolaires communes à tous les patients sont conservées. Les fichiers en
+montage référentiel sont convertis en voies bipolaires. Le signal est filtré entre 0,5 et 50 Hz, puis
+découpé en fenêtres de 4 s avec un pas de 2 s. Les 29 attributs de la V2 sont calculés sur chaque voie,
+puis un gradient boosting est entraîné avec pondération des classes. L'évaluation suit un protocole
+*leave-one-patient-out* : chaque patient est testé par un modèle entraîné sur les autres. Une alarme
+est levée quand 3 fenêtres sur les 4 dernières sont positives.
+
+```bash
+uv run eegseizure chbmit-telecharger --patients chb01 chb02 chb03 chb05 chb08  # ou --tous (45,7 Go)
+uv run eegseizure chbmit-evaluer   # résultats dans results/v3/
+```
+
+**Premiers résultats** (référence, 5 patients, 173 h d'enregistrement, 27 crises) : **21 crises
+détectées sur 27**, **1,9 fausse alarme par heure**, latence médiane de **14 s** après le début de la
+crise, AUC moyenne de 0,93. Les résultats varient beaucoup d'un patient à l'autre : chez chb05, le
+modèle donne 7,3 fausses alarmes par heure. Détails dans
+[`results/v3/reference_lopo.md`](results/v3/reference_lopo.md).
+
+Ces chiffres sont plus bas qu'avec la base de Bonn, et c'est attendu : le modèle ne connaît pas le
+patient testé, et il doit traiter des heures d'EEG continu, artefacts compris. Prochaines étapes :
+les 24 patients, puis un réseau spécialisé (EEGNet) et un modèle de fondation EEG adapté par fine-tuning.
+
 ## Limites
 
 - La base de Bonn est mono-canal, et ses segments ont été sélectionnés sans artefacts. Les scores
@@ -120,9 +161,12 @@ src/eegseizure/
   features.py          attributs 2022 et 2026
   models.py            modèles comparés
   evaluation.py        protocoles 2022 (reproduction) et 2026 (par enregistrement)
+  chbmit.py            CHB-MIT : téléchargement, annotations, lecture EDF, voies, fenêtres, attributs
+  evaluation_chbmit.py leave-one-patient-out, alarmes et métriques par crise
+  report_chbmit.py     tableaux CHB-MIT
   report.py            tableaux et figure
 tests/                 tests sur signaux synthétiques
-results/               résultats de l'évaluation
+results/               résultats de l'évaluation (results/v3/ : CHB-MIT)
 app.py                 interface web interactive (locale)
 space/statique/        démo statique publiée sur Hugging Face
 ```

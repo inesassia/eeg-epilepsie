@@ -13,6 +13,7 @@ dependencies = [
     "pywavelets>=1.5",
     "pandas>=2.1",
     "matplotlib>=3.8",
+    "pyedflib>=0.1.38",
 ]
 
 [project.optional-dependencies]
