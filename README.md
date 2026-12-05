@@ -136,15 +136,18 @@ uv run eegseizure chbmit-telecharger --patients chb01 chb02 chb03 chb05 chb08  #
 uv run eegseizure chbmit-evaluer   # résultats dans results/v3/
 ```
 
-**Premiers résultats** (référence, 5 patients, 173 h d'enregistrement, 27 crises) : **21 crises
-détectées sur 27**, **1,9 fausse alarme par heure**, latence médiane de **14 s** après le début de la
-crise, AUC moyenne de 0,93. Les résultats varient beaucoup d'un patient à l'autre : chez chb05, le
-modèle donne 7,3 fausses alarmes par heure. Détails dans
-[`results/v3/reference_lopo.md`](results/v3/reference_lopo.md).
+**Résultats de la référence** (24 cas, 983 h d'enregistrement, 198 crises, chaque patient jamais vu
+à l'apprentissage) : **123 crises détectées sur 198 (62 %)**, **2,1 fausses alarmes par heure**,
+latence médiane de **10 s** après le début de la crise, AUC moyenne de 0,87. Les écarts entre patients
+sont très grands. Chez 8 patients, toutes les crises sont détectées avec moins d'une fausse alarme par
+heure. À l'inverse, chb15 (0 crise détectée sur 20), chb12, chb13, chb14 et chb20 résistent au modèle
+générique. Chez chb05, chb06 et chb09, les « détections » s'accompagnent de 3 à 9 fausses alarmes par
+heure, avec une alarme souvent déjà levée avant la crise : elles sont surtout dues au hasard. Détails
+dans [`results/v3/reference_lopo.md`](results/v3/reference_lopo.md).
 
 Ces chiffres sont plus bas qu'avec la base de Bonn, et c'est attendu : le modèle ne connaît pas le
 patient testé, et il doit traiter des heures d'EEG continu, artefacts compris. Prochaines étapes :
-les 24 patients, puis un réseau spécialisé (EEGNet) et un modèle de fondation EEG adapté par fine-tuning.
+un réseau spécialisé (EEGNet) et un modèle de fondation EEG adapté par fine-tuning.
 
 ## Limites
 
